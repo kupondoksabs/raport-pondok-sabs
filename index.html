@@ -580,9 +580,25 @@ function patch(chg){
     if(i&&document.activeElement!==i)i.value=o.v==null?'':o.v}
    upd(n,f)});
   return true}
+ /* sikap & materi: perbarui hanya sel yang berubah (tanpa menggambar ulang halaman) */
+ if(V=='sikap'){
+  rel.forEach(o=>{const n=o.k.split('|')[0],q='[data-n="'+CSS.escape(n)+'"]';
+   const i=o.p[0]=='s'?document.querySelector('select[data-f=s]'+q+'[data-i="'+o.p[1]+'"]'):document.querySelector('textarea[data-f="'+o.p[0]+'"]'+q);
+   if(i&&document.activeElement!==i)i.value=o.v==null?'':o.v});
+  return true}
+ if(V=='materi'){
+  rel.forEach(o=>{const id=o.p[1],g=document.querySelector('.pgrid[data-m="'+id+'"]');
+   if(!g||(DR&&DR.g===g))return;
+   const x=o.v||{h:[],b:false,c:''},on=new Set(x.h||[]);
+   g.querySelectorAll('.pgb').forEach(b=>b.classList.toggle('on',on.has(+b.dataset.p)));
+   const cb=document.querySelector('input[data-f=mb][data-m="'+id+'"]'),tx=document.querySelector('textarea[data-f=mc][data-m="'+id+'"]');
+   if(cb)cb.checked=!!x.b;if(tx&&document.activeElement!==tx)tx.value=x.c||'';
+   cnt(g)});
+  return true}
  return false}
 function mergeSet(ns){Object.keys(ns).forEach(k=>{if(JSON.stringify(S.set[k])===SN.sk[k])S.set[k]=ns[k];SN.sk[k]=JSON.stringify(ns[k])});
- S.set.guru.forEach(g=>g.komp=g.komp||[])}
+ S.set.guru.forEach(g=>g.komp=g.komp||[]);
+ if(GM){const n=S.set.guru.find(g=>g.id==GM.id);if(n)GM=n}}
 function mergeSt(L){const srv={},pd={};L.forEach(x=>srv[x.nis]=x);
  Object.keys(SN.st).forEach(k=>{if(!S.st.some(s=>s._o==k))pd[k]=1});
  const out=[];
@@ -591,8 +607,13 @@ function mergeSt(L){const srv={},pd={};L.forEach(x=>srv[x.nis]=x);
   const x=srv[s._o];if(x){delete srv[s._o];x._o=x.nis;SN.st[x.nis]=sj(x);out.push(x)}else delete SN.st[s._o]});
  Object.keys(srv).forEach(k=>{if(pd[k])return;const x=srv[k];x._o=x.nis;SN.st[x.nis]=sj(x);out.push(x)});
  S.st=out}
+/* gambar ulang hanya saat pengguna tidak sedang mengetik, menyentuh, atau menggulir */
+let LASTSCR=0,TOUCH=false;
+addEventListener('scroll',()=>{LASTSCR=Date.now()},{passive:true});
+addEventListener('touchstart',()=>{TOUCH=true},{passive:true,capture:true});
+['touchend','touchcancel'].forEach(t=>addEventListener(t,()=>{TOUCH=false},{passive:true,capture:true}));
 function redraw(){const a=document.activeElement;
- const busy=(a&&a!==document.body&&/INPUT|TEXTAREA|SELECT/.test(a.tagName)&&$('m')&&$('m').contains(a))||DR;
+ const busy=(a&&a!==document.body&&/INPUT|TEXTAREA|SELECT/.test(a.tagName)&&$('m')&&$('m').contains(a))||DR||TOUCH||Date.now()-LASTSCR<1200;
  if(busy){if(!RD){RD=1;setTimeout(()=>{RD=0;redraw()},1200)}return} const y=scrollY;draw();scrollTo(0,y)}
 
 function onPull(r){
@@ -608,6 +629,7 @@ function reloadAll(msg){
  google.script.run.withSuccessHandler(d=>{
   if(d.need)return logout('Masuk kembali.');
   S={set:Object.assign(defSet(),d.set),st:d.st,rec:d.rec};S.set.guru.forEach(g=>g.komp=g.komp||[]);snap();LV=d.ver||LV;
+  if(GM){const n=S.set.guru.find(g=>g.id==GM.id);if(n)GM=n}
   pend.forEach(o=>{setP(S.rec[o.k]||(S.rec[o.k]=base()),o.p,o.v);DIRTY[o.k]=1}); // perubahan lokal yang belum terkirim tetap dipertahankan
   redraw();if(pend.length)save();if(msg)toast(msg)})
  .withFailureHandler(e=>toast('Gagal memuat: '+e.message,'err')).loadAll(AUTH)}
@@ -744,7 +766,9 @@ function fbar(){
  b.querySelectorAll('select[data-ef]').forEach(s=>s.onchange=()=>{EF[s.dataset.ef]=s.value;go2()});
  b.querySelector('[data-act=adv]').onclick=()=>{FADV=!FADV;b.querySelector('.fadv').hidden=!FADV};
  const rs=b.querySelector('[data-act=reset]');if(rs)rs.onclick=()=>{Object.keys(EF).forEach(k=>EF[k]='');go2()};
- const on=b.querySelector('.chip.on');if(on)on.scrollIntoView({inline:'center',block:'nearest'});
+ /* pusatkan chip aktif secara horizontal saja (scrollIntoView ikut menggulung halaman ke atas) */
+ const on=b.querySelector('.chip.on'),chs=b.querySelector('.chips');
+ if(on&&chs)chs.scrollLeft+=on.getBoundingClientRect().left-chs.getBoundingClientRect().left-(chs.clientWidth-on.offsetWidth)/2;
  const q=$('q');if(q&&V!='materi')q.placeholder='Cari NIS, nama, orang tua, kelompok…';
 }
 const _b3=bindQ;bindQ=function(){_b3();fbar()};
@@ -759,8 +783,10 @@ const MN=[['dash','Dashboard','r'],['santri','Database Santri','w'],['guru','Nil
 const EX=['fl','sel','sm','sj','sg','sk','so'];
 const BLK=/^(fS|delS|demo|addG|delG|addM|delM|impM|cpM|mAll|togLock|resetDS|addAsp|delAsp|mvAsp|restore|savePins|clearPins|bkNow|S\.set)/;
 
-/* peran yang sedang dipakai (dari data login); null = administrator / guru biasa */
-function PRf(){let a=null;try{a=JSON.parse(LS.get('auth')||'null')}catch(e){}
+/* peran yang sedang dipakai (dari data login); null = administrator / guru biasa.
+   Hasil parse di-cache berdasarkan teks 'auth' agar tidak diparse ulang di setiap scope(). */
+let _pa=null,_pr=null;
+function PRf(){const raw=LS.get('auth')||'';if(raw!==_pa){_pa=raw;try{_pr=JSON.parse(raw||'null')}catch(e){_pr=null}}const a=_pr;
  if(GM||!a||!a.w||a.w=='A')return null;
  return PL().find(x=>x.id==a.w)||{id:a.w,nama:'(peran dihapus)',izin:{}}}
 const eff=k=>{const P=PRf();if(!P)return 'w';const l=(P.izin||{})[k]||'';return(P.jk&&k=='santri'&&l=='w')?'r':l};
@@ -930,9 +956,9 @@ body.offline::after{content:"Offline — perubahan dikirim otomatis saat tersamb
 .sld label{display:block;margin-bottom:6px}
 .sld input[type=range]{width:100%;padding:0;min-height:36px;border:0;background:transparent;accent-color:var(--blue)}
 .sld input[type=range]:disabled{opacity:.5}
-#sr{position:fixed;right:3px;top:12px;bottom:12px;width:24px;z-index:45;touch-action:none;display:none;border-radius:12px;background:var(--tile2);opacity:.6;transition:opacity .2s}
+#sr{position:fixed;right:3px;top:12px;bottom:12px;width:24px;z-index:45;touch-action:none;display:none;border-radius:12px;background:var(--tile2);opacity:.6;transition:opacity .2s;pointer-events:none}
 #sr:hover,#sr.on{opacity:1}
-#srt{position:absolute;left:5px;right:5px;top:0;border-radius:7px;background:var(--blue);cursor:grab;touch-action:none}
+#srt{position:absolute;left:5px;right:5px;top:0;border-radius:7px;background:var(--blue);cursor:grab;touch-action:none;pointer-events:auto}
 #sr.on #srt{cursor:grabbing}
 body.modal-open #sr{display:none!important}
 @media(max-width:700px){
@@ -981,60 +1007,66 @@ body.modal-open #sr{display:none!important}
 })();
 </script>
 <script>
-/* Jaga posisi scroll di setiap draw() + bilah scroll sisi kanan */
+/* Jaga posisi scroll + bilah scroll sisi kanan (v2) */
 (function(){
- /* --- A. draw() tidak lagi mengembalikan layar ke atas --- */
+ if('scrollRestoration' in history)history.scrollRestoration='manual';
+
+ /* --- dialog: ingat posisi saat dibuka, kembalikan saat ditutup --- */
+ var MY=0,_m0=modal,_c0=closeM;
+ modal=function(){if(!document.body.classList.contains('modal-open'))MY=window.pageYOffset||0;_m0.apply(this,arguments)};
+ closeM=function(){var was=document.body.classList.contains('modal-open');_c0.apply(this,arguments);if(was)window.scrollTo(0,MY)};
+
+ /* --- draw(): jaga posisi vertikal + scroll horizontal tabel/chip --- */
  var _d=draw,lastV=V;
  draw=function(){
   var a=document.getElementById('app'),y=window.pageYOffset||0,same=(V===lastV);
   lastV=V;
-  if(same&&y>0&&a)a.style.minHeight=a.offsetHeight+'px'; // cegah tinggi halaman menyusut sesaat
+  var xs=[].map.call(document.querySelectorAll('#m .tablewrap,#m .chips'),function(e){return e.scrollLeft});
+  if(same&&y>0&&a)a.style.minHeight=a.offsetHeight+'px';
   _d();
-  if(same&&y>0)window.scrollTo(0,y);
+  if(same){
+   var els=document.querySelectorAll('#m .tablewrap,#m .chips');
+   if(els.length===xs.length)xs.forEach(function(x,i){if(x)els[i].scrollLeft=x});
+   if(y>0)window.scrollTo(0,y);
+  }
   if(a)a.style.minHeight='';
  };
 
- /* --- B. bilah scroll kanan --- */
+ /* --- bilah scroll kanan: hanya bisa diseret lewat pegangan, tanpa layout thrashing --- */
  var rl=document.createElement('div');
  rl.id='sr';rl.innerHTML='<div id="srt"></div>';
  document.body.appendChild(rl);
- var th=rl.firstChild,drag=null;
- function M(){var d=document.documentElement;
-  return{vh:window.innerHeight,dh:Math.max(d.scrollHeight,document.body.scrollHeight),y:window.pageYOffset||0,tr:rl.clientHeight}}
- function upd(){
-  rl.style.display='block';
-  var s=M();
-  if(s.dh-s.vh<40){rl.style.display='none';return}
-  var h=Math.max(48,s.tr*s.vh/s.dh),r=s.tr-h,p=Math.min(1,Math.max(0,s.y/(s.dh-s.vh)));
+ var th=rl.firstChild,drag=null,raf=0,vis=false;
+ function dims(){var d=document.documentElement;
+  return{vh:window.innerHeight,dh:Math.max(d.scrollHeight,document.body.scrollHeight),y:window.pageYOffset||0}}
+ function upd(){raf=0;
+  var s=dims(),show=s.dh-s.vh>=40;
+  if(show!==vis){vis=show;rl.style.display=show?'block':'none'}
+  if(!show)return;
+  var tr=rl.clientHeight,h=Math.max(48,tr*s.vh/s.dh),r=tr-h,p=Math.min(1,Math.max(0,s.y/(s.dh-s.vh)));
   th.style.height=h+'px';th.style.transform='translateY('+(p*r)+'px)';
  }
+ function sched(){if(!raf)raf=requestAnimationFrame(upd)}
  th.addEventListener('pointerdown',function(e){
-  drag={y:e.clientY,s:M().y};
+  drag={y:e.clientY,s:dims().y};
   try{th.setPointerCapture(e.pointerId)}catch(x){}
   rl.classList.add('on');e.preventDefault();e.stopPropagation();
  });
  th.addEventListener('pointermove',function(e){
   if(!drag)return;
-  var s=M(),r=s.tr-th.offsetHeight;if(r<=0)return;
+  var s=dims(),r=rl.clientHeight-th.offsetHeight;if(r<=0)return;
   window.scrollTo(0,drag.s+(e.clientY-drag.y)*(s.dh-s.vh)/r);
  });
  function end(){drag=null;rl.classList.remove('on')}
  th.addEventListener('pointerup',end);
  th.addEventListener('pointercancel',end);
- rl.addEventListener('pointerdown',function(e){ // ketuk jalur = lompat ke posisi itu
-  if(e.target!==rl)return;
-  var s=M(),b=rl.getBoundingClientRect(),h=th.offsetHeight,r=s.tr-h;if(r<=0)return;
-  var p=Math.min(1,Math.max(0,(e.clientY-b.top-h/2)/r));
-  window.scrollTo(0,p*(s.dh-s.vh));
- });
- // cegah gestur tarik-untuk-refresh dan geser-pindah-santri ikut terpicu dari bilah ini
- ['touchstart','touchmove','touchend'].forEach(function(t){rl.addEventListener(t,function(e){e.stopPropagation()},{passive:true})});
+ ['touchstart','touchmove','touchend'].forEach(function(t){th.addEventListener(t,function(e){e.stopPropagation()},{passive:true})});
 
- window.addEventListener('scroll',upd,{passive:true});
- window.addEventListener('resize',upd);
- if(window.ResizeObserver)new ResizeObserver(upd).observe(document.body);
- setInterval(upd,1500);
- upd();
+ window.addEventListener('scroll',sched,{passive:true});
+ window.addEventListener('resize',sched);
+ if(window.ResizeObserver)new ResizeObserver(sched).observe(document.body);
+ setInterval(sched,1500);
+ sched();
 })();
 </script>
 <script>
