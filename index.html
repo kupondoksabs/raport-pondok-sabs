@@ -335,8 +335,22 @@ function more(){modal('Menu',ALLV.filter(x=>allowed().includes(x[0])).map(([k,t,
 function tema(){const d=document.documentElement.dataset.theme=='dark'?'light':'dark';document.documentElement.dataset.theme=d;LS.set('th',d);_rebuildShell=true;draw()}
 function togCol(){LS.set('col',LS.get('col')=='1'?'0':'1');_rebuildShell=true;draw()}
 const hd=(t,sub,per=true)=>`<div class="top"><div><h1>${t}</h1><div class="sub">${sub||''}</div></div>${per?`<div class="period"><label>TA</label><select data-f="fl" data-k="ta">${opt(S.set.ta,F.ta)}</select><label>Semester</label><select data-f="fl" data-k="sem">${opt(['Ganjil','Genap'],F.sem)}</select><label>Kelas</label><select data-f="fl" data-k="kls"><option value="ALL"${F.kls=='ALL'?' selected':''}>Semua</option>${opt(S.set.kelas,F.kls)}</select></div>`:''}</div>${lk()&&per?'<div class="notice warn">🔒 Semester ini terkunci — data tidak dapat diubah. Buka kunci di menu Arsip.</div>':''}`;
-const srch=()=>`<div class="toolbar"><input class="grow" id="q" placeholder="Cari NIS / nama…" value="${esc(Q)}"></div>`;
-let QT;function bindQ(){autoStack();const q=$('q');if(q)q.oninput=e=>{Q=e.target.value;clearTimeout(QT);QT=setTimeout(()=>{const cur=$('q'),wasFocused=(cur&&document.activeElement===cur),p=cur?cur.selectionStart:null,fn=()=>{const m=$('m');if(m)m.innerHTML=VIEWS[V]();bindQ();const n=$('q');if(n&&wasFocused){try{n.focus({preventScroll:true})}catch(x){if((window.scrollY||document.documentElement.scrollTop||0)<120)n.focus()}if(p!=null)try{n.setSelectionRange(p,p)}catch(x){}}};if(typeof window._keepScroll==='function')window._keepScroll(true,fn);else fn()},200)}}
+const srch=()=>`<div class="toolbar"><input class="grow" id="q" type="search" enterkeyhint="search" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" placeholder="Cari NIS / nama…" value="${esc(Q)}"></div>`;
+/* gambar ulang isi halaman TANPA melepas kotak cari yang sedang dipakai, agar keyboard HP tidak terganggu */
+function isiUlang(){const m=$('m');if(!m)return;const q=$('q');
+ const t=document.createElement('template');t.innerHTML=VIEWS[V]();
+ let a=q,b=t.content.querySelector('#q'),x=a,y=b;
+ while(x&&y&&x!==m){x=x.parentNode;y=y.parentNode}
+ if(!q||document.activeElement!==q||x!==m||y!==t.content){m.innerHTML='';m.appendChild(t.content);bindQ();return}
+ while(a!==m){const p=a.parentNode,bp=b.parentNode;let depan=true;
+  [...p.childNodes].forEach(n=>{if(n!==a)n.remove()});
+  [...bp.childNodes].forEach(n=>{if(n===b){depan=false;return}if(depan)p.insertBefore(n,a);else p.appendChild(n)});
+  a=p;b=bp}
+ bindQ()}
+let QT;function bindQ(){autoStack();const q=$('q');if(!q)return;
+ q.onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing)q.blur()};
+ q.oninput=()=>{clearTimeout(QT);QT=setTimeout(()=>{if(!q.isConnected)return;Q=q.value;
+  if(typeof window._keepScroll==='function')window._keepScroll(true,isiUlang);else isiUlang()},300)}}
 /* ---------- dashboard ---------- */
 function dash(){const sc=scope(),A=S.st.filter(s=>s.status=='Aktif'&&(F.kls=='ALL'||s.kelas==F.kls)),N=sc.map(o=>nil(o.r)),L=N.filter(x=>x.st=='LENGKAP'),isA=F.ta==S.set.ta0&&F.sem==S.set.sem0,bl=sc.length-L.length+(isA?A.filter(s=>!R(s.nis)).length:0);
  const P=sc.map(o=>pres(o.r)).filter(x=>x.t),pc=P.map(x=>x.pc),tt=PC.map((_,i)=>P.reduce((a,x)=>a+x.p[i],0)),mp=sc.map(o=>avg(mrows(o.s,o.r).map(x=>x.pct))).filter(v=>v!=null);
@@ -471,7 +485,7 @@ function vNilai(){const sc=scope(F.kls,true),d=lk()?' disabled':'';
  return hd('Ujian Kelas & Nilai Akhir','6 komponen dihitung dari nilai para guru (rata-rata bila ada beberapa guru); Ujian Kelas diinput di sini')+srch()+`<div class="panel tablewrap"><table><thead><tr><th>NIS</th><th>Nama</th><th>Kelas</th>${NC.map(c=>`<th>${c}</th>`).join('')}<th>Total</th><th>Rata²</th><th>Predikat</th><th>Status</th></tr></thead><tbody>${sc.map(o=>rowN(o,d)).join('')||'<tr><td colspan="14" class="empty">Tidak ada santri.</td></tr>'}</tbody></table></div><p class="hint">Total/rata-rata/predikat hanya muncul bila ketujuh komponen sudah terisi. Nilai 0 dianggap terisi.</p>`}
 /* ---------- materi (drag) ---------- */
 function vMateri(){const sc=ordS(scope(F.kls,false).filter(o=>!Q||(o.s.nis+' '+o.s.nama).toLowerCase().includes(Q.toLowerCase())),'materi');if(!sc.find(o=>o.s.nis==SM))SM=sc[0]?sc[0].s.nis:'';const o=sc.find(x=>x.s.nis==SM);
- let h=hd('Input Materi','Klik atau seret untuk menandai halaman yang sudah selesai')+`<div class="toolbar"><input class="grow" id="q" placeholder="Cari santri…" value="${esc(Q)}"><button class="secondary" onclick="nx(-1)">${sv('lt')}</button><select class="grow" data-f="sm">${opt(sc.map(x=>[x.s.nis,x.s.nis+' — '+x.s.nama+' ('+x.k+')']),SM)}</select><button class="secondary" onclick="nx(1)" style="transform:scaleX(-1)">${sv('lt')}</button></div><div class="gsel">${ssSel('materi')}${ssSel('mm','Urutkan materi',[['asli','Sesuai pengaturan'],['nama','Nama A–Z'],['low','Capaian terendah dulu'],['high','Capaian tertinggi dulu']])}</div>`;
+ let h=hd('Input Materi','Klik atau seret untuk menandai halaman yang sudah selesai')+`<div class="toolbar"><input class="grow" id="q" type="search" enterkeyhint="search" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" placeholder="Cari santri…" value="${esc(Q)}"><button class="secondary" onclick="nx(-1)">${sv('lt')}</button><select class="grow" data-f="sm">${opt(sc.map(x=>[x.s.nis,x.s.nis+' — '+x.s.nama+' ('+x.k+')']),SM)}</select><button class="secondary" onclick="nx(1)" style="transform:scaleX(-1)">${sv('lt')}</button></div><div class="gsel">${ssSel('materi')}${ssSel('mm','Urutkan materi',[['asli','Sesuai pengaturan'],['nama','Nama A–Z'],['low','Capaian terendah dulu'],['high','Capaian tertinggi dulu']])}</div>`;
  if(!o)return h+'<div class="notice warn">Tidak ada santri pada filter ini.</div>';
  const ms=S.set.materi[o.s.jenjang]||[];h+=`<div class="crumb">Capaian Materi › ${esc(o.s.jenjang||'(jenjang belum diisi)')} › ${F.sem} ${F.ta}</div><h2 style="margin:0 0 14px">${esc(o.s.nama)}</h2>`;
  if(!ms.length)return h+'<div class="notice warn">Belum ada materi untuk jenjang santri ini. Atur di Pengaturan ▸ Materi per jenjang (atau isi jenjang pada data santri).</div>';
@@ -977,7 +991,7 @@ addEventListener('scroll',()=>{kbLastScr=Date.now()},{passive:true});
 document.addEventListener('focusin',e=>{
  if(!mob())return;const t=e.target;if(!t.matches)return;
  if(t.matches(TXT)){document.body.classList.add('kb');
-  if(t.type==='number'||t.type==='text')setTimeout(()=>{try{const r=t.getBoundingClientRect();if(document.activeElement===t&&r.top>=0&&r.bottom<=window.innerHeight)t.select()}catch(x){}},0)}
+  if(t.id!=='q'&&(t.type==='number'||t.type==='text'))setTimeout(()=>{try{const r=t.getBoundingClientRect();if(document.activeElement===t&&r.top>=0&&r.bottom<=window.innerHeight)t.select()}catch(x){}},0)}
  if(t.matches(TXT)&&t.id!=='q'&&t.closest&&t.closest('#m')){
   const scrAt=kbLastScr;
   setTimeout(()=>{try{
