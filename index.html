@@ -471,12 +471,12 @@ function vGuru(){syncN();const gs=GM?[GM]:S.set.guru;
  return hd('Nilai Guru','Isi semua komponen untuk setiap santri. Tekan Enter untuk pindah ke kolom berikutnya.')
  +'<div class="gwrap">'
  +'<div class="gsel">'+(GM?'':'<div class="field"><label>Guru</label><select data-f="sg">'+opt(gs.map(x=>[x.id,x.nama]),SG)+'</select></div>')+ssSel('guru')+'</div>'
- +'<div class="rng"><span>Nilai <b>terendah '+NMIN+'</b></span><span>Nilai <b>tertinggi '+NMAX+'</b></span><span>Isi angka '+NMIN+'–'+NMAX+' agar penilaian seimbang antar guru</span></div>'
+ +'<div class="rng"><span>Nilai <b>terendah '+NMIN+'</b></span><span>Nilai <b>tertinggi '+NMAX+'</b></span><span>Isi angka '+NMIN+'–'+NMAX+' agar penilaian seimbang antar guru; isi <b>0</b> bila santri tidak mengikuti tes</span></div>'
  +'<div class="gprog" id="gp">'+gpH(g,scope())+'</div>'+srch()
  +'<div class="gtool"><label class="chk"><input type="checkbox" data-f="so"'+(SO?' checked':'')+'> Hanya yang belum lengkap</label><span class="hint">'+sc.length+' santri ditampilkan</span></div>'
  +(sc.map((o,i)=>{const n=g.komp.filter(j=>gv(o,g,j)!=null).length;
   return`<div class="gc${n==g.komp.length?' done':''}"><div class="gch"><span class="no">${i+1}</span><span class="nm"><b>${esc(o.s.nama)}</b><small>${esc(o.s.nis)} · ${esc(o.k)}</small></span><span class="gcc">${n}/${g.komp.length}</span></div><div class="gf">`
-  +g.komp.map(j=>{const v=gv(o,g,j);return`<label class="gfl">${KOMP[j]}<input type="number" inputmode="decimal" enterkeyhint="next" step="any" min="${NMIN}" max="${NMAX}" placeholder="${NMIN}–${NMAX}" data-f="tg" data-n="${esc(o.s.nis)}" data-g="${g.id}" data-j="${j}"${d} value="${v==null?'':v}"></label>`}).join('')
+  +g.komp.map(j=>{const v=gv(o,g,j);return`<label class="gfl">${KOMP[j]}<input type="number" inputmode="decimal" enterkeyhint="next" step="any" min="0" max="${NMAX}" placeholder="${NMIN}–${NMAX}" data-f="tg" data-n="${esc(o.s.nis)}" data-g="${g.id}" data-j="${j}"${d} value="${v==null?'':v}"></label>`}).join('')
   +'</div></div>'}).join('')
   ||'<div class="empty">'+(SO?'Semua santri sudah terisi 🎉':'Tidak ada santri pada filter ini.')+'</div>')+'</div>'}
 document.addEventListener('keydown',e=>{const t=e.target;if(e.key!='Enter'||!t.matches||!t.matches('input[data-f=tg]'))return;e.preventDefault();const a=[...document.querySelectorAll('input[data-f=tg]')],n=a[a.indexOf(t)+1];t.blur();if(n){n.focus();n.select()}});
@@ -628,7 +628,7 @@ document.addEventListener('change',e=>{const t=e.target,a=t.dataset;if(!a||!a.f)
  if(lk()){toast('Semester terkunci. Buka kunci di menu Arsip.','warn');return draw()}
  const num=(x,int)=>{if(x==='')return null;x=+x;if(isNaN(x)||x<0||(!int&&x>100)||(int&&!Number.isInteger(x))){toast(int?'Isi bilangan bulat ≥ 0':'Isi angka 0–100','err');return undefined}return x};
  const nid=a.n||SM,cur=R(nid);
- if(a.f=='tg'){let x=null;if(v!==''){x=+v;if(isNaN(x)||x<NMIN||x>NMAX){toast('Nilai harus antara '+NMIN+' dan '+NMAX,'err');const pv=cur&&cur.t[a.g]&&cur.t[a.g][a.j];t.value=pv==null?'':pv;return}}const r=MR(nid);(r.t[a.g]=r.t[a.g]||Array(6).fill(null))[a.j]=x}
+ if(a.f=='tg'){let x=null;if(v!==''){x=+v;if(isNaN(x)||(x!==0&&(x<NMIN||x>NMAX))){toast('Nilai harus 0 (tidak ikut tes) atau antara '+NMIN+' dan '+NMAX,'err');const pv=cur&&cur.t[a.g]&&cur.t[a.g][a.j];t.value=pv==null?'':pv;return}}const r=MR(nid);(r.t[a.g]=r.t[a.g]||Array(6).fill(null))[a.j]=x}
  else if(a.f=='uj'){const x=num(v);if(x===undefined){const pv=cur&&cur.n?cur.n[6]:null;t.value=pv==null?'':pv;return}MR(nid).n[6]=x}
  else if(a.f=='p'){const x=num(v,1);if(x===undefined){const pv=cur&&cur.p?cur.p[a.i]:null;t.value=pv==null?'':pv;return}MR(nid).p[a.i]=x}
  else{const r=MR(nid);if(a.f=='s')r.s[a.i]=v;
