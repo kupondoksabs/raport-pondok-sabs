@@ -270,7 +270,10 @@ const MR=n=>{const k=key(n);DIRTY[k]=1;return S.rec[k]||(S.rec[k]={n:Array(7).fi
 const pred=a=>a>=S.set.pred[0]?'A':a>=S.set.pred[1]?'B':a>=S.set.pred[2]?'C':'D';
 const avg=a=>a.length?a.reduce((x,y)=>x+y,0)/a.length:null,r2=x=>Math.round(x*100)/100;
 const comps=r=>{const o=Array(7).fill(null);if(!r)return o;for(let i=0;i<6;i++){const v=Object.values(r.t||{}).map(a=>a[i]).filter(x=>x!=null);if(v.length)o[i]=r2(avg(v))}o[6]=r.n?r.n[6]:null;return o};
-const nil=r=>{const c=comps(r),k=c.filter(v=>v!=null).length;if(k<7)return{st:'BELUM LENGKAP',k,c};const t=r2(c.reduce((a,b)=>a+b,0)),a=r2(t/7);return{st:'LENGKAP',k,c,t,a,p:pred(a)}};
+const nil=r=>{const c=comps(r),k=c.filter(v=>v!=null).length;
+ if(k<1)return{st:'BELUM LENGKAP',k,c}; // belum ada nilai sama sekali
+ const t=r2(c.reduce((a,b)=>a+(b||0),0)),a=r2(t/7);
+ return{st:'LENGKAP',k,c,t,a,p:pred(a)}};
 const pres=r=>{if(!r)return{};const p=r.p.map(v=>v||0),t=p.reduce((a,b)=>a+b,0);if(!t)return{};const pc=Math.round((p[0]+p[1])/t*1e4)/1e4,x=pc*100,e=S.set.pres;return{p,t,pc,ket:x>=e[0]?'Sangat Baik':x>=e[1]?'Baik':x>=e[2]?'Cukup':'Perlu Perhatian'}};
 const f2=x=>x==null?'-':String(r2(x)).replace('.',','),pct=x=>x==null?'BELUM DIINPUT':String(Math.round(x*1e4)/100).replace('.',',')+'%';
 const dt=d=>{if(!d)return '';const m=/^(\d{4})-(\d{2})-(\d{2})/.exec(d),x=m?new Date(+m[1],+m[2]-1,+m[3]):new Date(d);return isNaN(x)?d:x.getDate()+' '+MO[x.getMonth()]+' '+x.getFullYear()};
@@ -482,7 +485,7 @@ function vGuru(){syncN();const gs=GM?[GM]:S.set.guru;
 document.addEventListener('keydown',e=>{const t=e.target;if(e.key!='Enter'||!t.matches||!t.matches('input[data-f=tg]'))return;e.preventDefault();const a=[...document.querySelectorAll('input[data-f=tg]')],n=a[a.indexOf(t)+1];t.blur();if(n){n.focus();n.select()}});
 const rowN=(o,d)=>{const n=nil(o.r);return`<tr data-r="${esc(o.s.nis)}"><td>${esc(o.s.nis)}</td><td>${esc(o.s.nama)}</td><td>${esc(o.k)}</td>${n.c.slice(0,6).map(v=>`<td class="cc">${f2(v)}</td>`).join('')}<td><input type="number" step="any" min="0" max="100" data-f="uj" data-n="${esc(o.s.nis)}"${d} value="${o.r&&o.r.n[6]!=null?o.r.n[6]:''}"></td><td class="cc">${n.t==null?'-':n.t}</td><td class="cc"><b>${n.a!=null?f2(n.a):'-'}</b></td><td class="cc">${n.p?n.p+' ('+PK['ABCD'.indexOf(n.p)]+')':'-'}</td><td class="cc"><span class="st ${n.st=='LENGKAP'?'ok':'warn'}">${n.st}</span></td></tr>`};
 function vNilai(){const sc=scope(F.kls,true),d=lk()?' disabled':'';
- return hd('Ujian Kelas & Nilai Akhir','6 komponen dihitung dari nilai para guru (rata-rata bila ada beberapa guru); Ujian Kelas diinput di sini')+srch()+`<div class="toolbar noprint"><button class="primary" onclick="impN()">⬆ Impor nilai Ujian Kelas</button><button class="secondary" onclick="tplN()">Unduh template</button></div><div class="panel tablewrap"><table><thead><tr><th>NIS</th><th>Nama</th><th>Kelas</th>${NC.map(c=>`<th>${c}</th>`).join('')}<th>Total</th><th>Rata²</th><th>Predikat</th><th>Status</th></tr></thead><tbody>${sc.map(o=>rowN(o,d)).join('')||'<tr><td colspan="14" class="empty">Tidak ada santri.</td></tr>'}</tbody></table></div><p class="hint">Total/rata-rata/predikat hanya muncul bila ketujuh komponen sudah terisi. Nilai 0 dianggap terisi.</p>`}
+ return hd('Ujian Kelas & Nilai Akhir','6 komponen dihitung dari nilai para guru (rata-rata bila ada beberapa guru); Ujian Kelas diinput di sini')+srch()+`<div class="toolbar noprint"><button class="primary" onclick="impN()">⬆ Impor nilai Ujian Kelas</button><button class="secondary" onclick="tplN()">Unduh template</button></div><div class="panel tablewrap"><table><thead><tr><th>NIS</th><th>Nama</th><th>Kelas</th>${NC.map(c=>`<th>${c}</th>`).join('')}<th>Total</th><th>Rata²</th><th>Predikat</th><th>Status</th></tr></thead><tbody>${sc.map(o=>rowN(o,d)).join('')||'<tr><td colspan="14" class="empty">Tidak ada santri.</td></tr>'}</tbody></table></div><p class="hint">Komponen yang kosong atau bernilai 0 tampil "Tidak Mengikuti" di rapor dan dihitung 0. Rapor FINAL bila minimal satu komponen terisi.</p>`}
 /* ---------- impor nilai Ujian Kelas (CSV / tempel dari Excel) ---------- */
 let NPEND=null,NTXT='';
 const nrmH=x=>String(x==null?'':x).replace(/^\uFEFF/,'').trim().toLowerCase().replace(/[_\-]+/g,' ').replace(/\s+/g,' ');
@@ -569,7 +572,53 @@ document.addEventListener('change',e=>{const t=e.target;if(t.dataset&&t.dataset.
 /* ---------- sikap & presensi ---------- */
 function vSikap(){const sc=scope(F.kls,true),d=lk()?' disabled':'',A=ASP();return hd('Sikap, Adab & Karakter','Predikat A–D untuk '+A.length+' aspek; deskripsi per aspek dibuat otomatis pada rapor')+srch()+`<div class="panel tablewrap"><table><thead><tr><th>NIS</th><th>Nama</th>${A.map(a=>`<th title="${esc(a.nama)}">${esc(a.nama.split(' ').slice(0,3).join(' '))}</th>`).join('')}<th>Deskripsi perkembangan (≤700)</th><th>Catatan pembina (≤350)</th><th>Rekomendasi (≤350)</th></tr></thead><tbody>${sc.map(o=>`<tr><td>${esc(o.s.nis)}</td><td>${esc(o.s.nama)}</td>${A.map(a=>`<td><select data-f="s" data-i="${a.k}" data-n="${esc(o.s.nis)}"${d}><option value=""></option>${opt(['A','B','C','D'],o.r&&o.r.s[a.k])}</select></td>`).join('')}${[['d',700],['c',350],['r',350]].map(([f,m])=>`<td><textarea rows="2" maxlength="${m}" style="min-width:220px" data-f="${f}" data-n="${esc(o.s.nis)}"${d}>${esc(o.r&&o.r[f])}</textarea></td>`).join('')}</tr>`).join('')||`<tr><td colspan="${A.length+5}" class="empty">Tidak ada santri.</td></tr>`}</tbody></table></div>`}
 const rowP=(o,d)=>{const p=pres(o.r),c=o.r?o.r.p.filter(v=>v!=null).length:0,w=!c?'BELUM DIINPUT':c<6?'Kategori belum lengkap ('+c+'/6)':(S.set.eff>0&&p.t!=S.set.eff)?'Total ≠ pertemuan efektif ('+S.set.eff+')':'';return`<tr data-r="${esc(o.s.nis)}"><td>${esc(o.s.nis)}</td><td>${esc(o.s.nama)}</td>${PC.map((_,i)=>`<td><input type="number" min="0" step="1" data-f="p" data-i="${i}" data-n="${esc(o.s.nis)}"${d} value="${o.r&&o.r.p[i]!=null?o.r.p[i]:''}"></td>`).join('')}<td class="cc">${p.t==null?'-':p.t}</td><td class="cc"><b>${pct(p.pc)}</b></td><td class="cc">${p.ket||'-'}</td><td class="cc">${w?`<span class="st warn">${w}</span>`:''}</td></tr>`};
-function vPres(){const sc=scope(F.kls,true),d=lk()?' disabled':'';return hd('Presensi Kehadiran','Rekap jumlah per semester. Persentase = (Hadir + Telat) ÷ total')+srch()+`<div class="panel tablewrap"><table><thead><tr><th>NIS</th><th>Nama</th>${PC.map(c=>`<th>${c}</th>`).join('')}<th>Total</th><th>% Hadir</th><th>Keterangan</th><th>Peringatan</th></tr></thead><tbody>${sc.map(o=>rowP(o,d)).join('')||'<tr><td colspan="12" class="empty">Tidak ada santri.</td></tr>'}</tbody></table></div>`}
+function vPres(){const sc=scope(F.kls,true),d=lk()?' disabled':'';return hd('Presensi Kehadiran','Rekap jumlah per semester. Persentase = (Hadir + Telat) ÷ total')+srch()+`<div class="toolbar noprint"><button class="primary" onclick="impP()">⬆ Impor presensi</button><button class="secondary" onclick="tplP()">Unduh template</button></div><div class="panel tablewrap"><table><thead><tr><th>NIS</th><th>Nama</th>${PC.map(c=>`<th>${c}</th>`).join('')}<th>Total</th><th>% Hadir</th><th>Keterangan</th><th>Peringatan</th></tr></thead><tbody>${sc.map(o=>rowP(o,d)).join('')||'<tr><td colspan="12" class="empty">Tidak ada santri.</td></tr>'}</tbody></table></div>`}
+/* ---------- impor presensi (CSV / tempel dari Excel) ---------- */
+let PPEND=null,PTXT='';
+const PCOL={hadir:0,telat:1,alfa:2,sakit:3,izin:4,pulang:5};
+function tplP(){const L=scope(F.kls,false),q=v=>{v=String(v==null?'':v);return/[;"\r\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v},
+ rows=['nis;nama;kelas;kelompok;hadir;telat;alfa;sakit;izin;pulang'];
+ L.forEach(o=>rows.push([o.s.nis,o.s.nama,o.k,o.s.kelompok||'',...PC.map((_,i)=>o.r&&o.r.p[i]!=null?o.r.p[i]:'')].map(q).join(';')));
+ if(!L.length)rows.push('261001;Ahmad Contoh;1A;1;90;2;1;2;1;0');
+ dl('Template_Presensi_'+String(F.ta).replace(/[^\w]+/g,'-')+'_'+F.sem+'.csv',rows.join('\r\n')+'\r\n');
+ toast(L.length?'Template berisi '+L.length+' santri sesuai filter yang sedang tampil':'Template contoh diunduh')}
+function impP(txt,ow){if(lk())return toast('Semester terkunci. Buka kunci di menu Arsip.','warn');
+ modal('Impor presensi','<div class="notice">Semester <b>'+esc(F.sem)+' '+esc(F.ta)+'</b>. Kolom wajib: <b>nis</b>. Kolom jumlah: <b>hadir, telat, alfa, sakit, izin, pulang</b> (boleh sebagian saja). Isi bilangan bulat ≥ 0. Sel kosong dilewati (tidak menghapus nilai lama). Dari Excel: <i>Save as</i> CSV, atau salin sel lalu tempel di bawah. Gunakan <b>Unduh template</b> agar NIS sudah terisi.</div><div class="field"><label>Pilih file CSV</label><input type="file" accept=".csv,.txt,text/csv" onchange="impPFile(this)"></div><div class="field"><label>atau tempel di sini (baris pertama = judul kolom)</label><textarea id="ip_t" rows="8">'+esc(txt||'')+'</textarea></div><label class="chk"><input type="checkbox" id="ip_o"'+(ow===false?'':' checked')+'> Timpa presensi yang sudah ada</label><p><button class="primary" onclick="chkImpP()">Periksa data</button> <button class="secondary" onclick="tplP()">Unduh template</button></p>')}
+function impPFile(i){const f=i.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{$('ip_t').value=r.result};r.readAsText(f)}
+function chkImpP(){const txt=$('ip_t').value,ow=$('ip_o').checked,T=parseCSV(txt);
+ if(T.length<2)return toast('Data kosong. Baris pertama harus berisi judul kolom.','err');
+ const H=T[0].map(nrmH),ci=H.findIndex(x=>NISK.includes(x));
+ if(ci<0)return toast('Kolom "nis" tidak ditemukan pada baris judul.','err');
+ const cc=[];H.forEach((h,j)=>{if(PCOL[h]!==undefined)cc.push([j,PCOL[h]])});
+ if(!cc.length)return toast('Tidak ada kolom hadir/telat/alfa/sakit/izin/pulang pada baris judul.','err');
+ const by=new Map(S.st.map(s=>[String(s.nis).trim(),s])),pick=new Map(),skip=[];
+ T.slice(1).forEach((r,i)=>{const nis=(r[ci]||'').trim(),ln=i+2;
+  if(!nis&&cc.every(([j])=>!(r[j]||'').trim()))return;
+  if(!nis)return skip.push('baris '+ln+': NIS kosong');
+  const s=by.get(nis);if(!s)return skip.push('baris '+ln+': NIS '+nis+' tidak terdaftar');
+  const v=pick.get(nis)||{s,x:{}};let bad=false;
+  cc.forEach(([j,k])=>{const raw=(r[j]||'').trim();if(raw==='')return;
+   if(!/^\d+$/.test(raw)){bad=true;skip.push('baris '+ln+': '+PC[k]+' "'+raw+'" harus bilangan bulat ≥ 0');return}
+   v.x[k]=+raw});
+  if(!bad)pick.set(nis,v)});
+ const ap=[];let nBaru=0,nTimpa=0,same=0,keep=0;
+ pick.forEach(({s,x})=>{const rec=R(s.nis),ch={};
+  Object.keys(x).forEach(k=>{const cur=rec&&rec.p?rec.p[k]:null;
+   if(cur==null){ch[k]=x[k];nBaru++}
+   else if(cur==x[k])same++;
+   else if(ow){ch[k]=x[k];nTimpa++}else keep++});
+  if(Object.keys(ch).length)ap.push({nis:s.nis,nama:s.nama,ch})});
+ PPEND={ap};PTXT=txt;
+ let b='<div class="notice'+(ap.length?'':' warn')+'"><b>'+ap.length+'</b> santri akan diperbarui: <b>'+nBaru+'</b> sel baru'+(nTimpa?', <b>'+nTimpa+'</b> sel menimpa nilai lama':'')+'.'
+  +(same?'<br>'+same+' sel sama dengan data sekarang.':'')+(keep?'<br>'+keep+' sel dilewati karena sudah terisi (opsi timpa dimatikan).':'')+'</div>';
+ if(ap.length)b+='<div class="tablewrap"><table data-nosort><thead><tr><th>NIS</th><th>Nama</th><th>Perubahan</th></tr></thead><tbody>'+ap.slice(0,10).map(a=>'<tr><td>'+esc(a.nis)+'</td><td>'+esc(a.nama)+'</td><td>'+Object.keys(a.ch).map(k=>PC[k]+'='+a.ch[k]).join(', ')+'</td></tr>').join('')+'</tbody></table></div>'+(ap.length>10?'<p class="hint">…dan '+(ap.length-10)+' santri lain.</p>':'');
+ if(skip.length)b+='<div class="notice warn" style="margin-top:12px"><b>'+skip.length+' masalah dilewati:</b><br>'+skip.slice(0,8).map(esc).join('<br>')+(skip.length>8?'<br>…dan '+(skip.length-8)+' lainnya':'')+'</div>';
+ b+='<p><button class="primary" onclick="doImpP()"'+(ap.length?'':' disabled')+'>Terapkan</button> <button class="secondary" onclick="impP(PTXT,'+(ow?'true':'false')+')">Kembali</button></p>';
+ modal('Pratinjau impor presensi',b)}
+function doImpP(){if(lk())return toast('Semester terkunci. Buka kunci di menu Arsip.','warn');
+ const P=PPEND;if(!P||!P.ap.length)return;
+ P.ap.forEach(a=>{const r=MR(a.nis);Object.keys(a.ch).forEach(k=>{r.p[k]=a.ch[k]})});
+ PPEND=null;PTXT='';save();closeM();draw();toast('Presensi '+P.ap.length+' santri diimpor')}
 function upd(n,f){const tr=document.querySelector('tr[data-r="'+CSS.escape(n)+'"]'),o=scope(F.kls).find(x=>x.s.nis==n);if(!tr||!o)return;const t=document.createElement('tbody');t.innerHTML=(f=='uj'?rowN:rowP)(o,lk()?' disabled':'');const nw=t.firstChild.querySelectorAll('.cc');tr.querySelectorAll('.cc').forEach((c,i)=>c.innerHTML=nw[i].innerHTML)}
 /* ---------- rekap ---------- */
 function rekap(){const sc=scope(F.kls,true),rk=rank(scope());const tb=(h,r)=>`<div class="panel tablewrap" style="margin-bottom:14px"><table><thead><tr>${h.map(x=>`<th>${x}</th>`).join('')}</tr></thead><tbody>${r.map(x=>`<tr>${x.map(c=>`<td>${c}</td>`).join('')}</tr>`).join('')||`<tr><td class="empty" colspan="${h.length}">Belum ada data</td></tr>`}</tbody></table></div>`;
@@ -585,7 +634,7 @@ function pages(o){const s=o.s,r=o.r,n=nil(r),p=pres(r),st=S.set,fin=n.st=='LENGK
  const sk=ASP().map((a,i)=>{const v=r&&r.s[a.k],adv=v&&SA().adv[v];return[i+1,esc(a.nama),'<div style="text-align:center">'+(v||'-')+'</div>',v&&a.ad&&adv?esc(adv)+esc(a.ad)+'.':'-']});
  const mt=mrows(s,r).map((m,i)=>[i+1,esc(m.nama),'<div style="text-align:center">'+m.pct+'%</div>','<div style="text-align:center">'+(m.bd?'BELUM DISAMPAIKAN':(m.pct==100?'KHATAM':'BELUM KHATAM'))+'</div>']);
  const g=(t,idx,vals)=>'<table style="width:100%;border-collapse:collapse;margin-bottom:8px"><tr><td rowspan="2" style="width:22%">'+t+'</td>'+idx.map(h=>'<th>'+h+'</th>').join('')+'</tr><tr>'+vals.map(v=>'<td style="text-align:center">'+v+'</td>').join('')+'</tr></table>';
- const c=n.c.map(v=>v==null?'-':f2(v));
+ const c=n.c.map(v=>(v==null||v===0)?'Tidak Mengikuti':f2(v));
  const pr=[['JUMLAH PERTEMUAN',p.t==null?'BELUM DIINPUT':p.t],['HADIR TEPAT WAKTU',p.t?p.p[0]:'-'],['TELAT',p.t?p.p[1]:'-'],['IZIN',p.t?p.p[4]:'-'],['SAKIT',p.t?p.p[3]:'-'],['PULANG',p.t?p.p[5]:'-'],['ALFA',p.t?p.p[2]:'-'],['PERSENTASE KEHADIRAN',pct(p.pc)+(p.ket?' ('+p.ket+')':'')]];
  const pw='<div class="paper rp" '+wm+'>';
  return pw+kop+dr+'<h3 style="text-decoration:underline;margin-bottom:2px">LAPORAN HASIL BELAJAR SANTRI</h3><div style="text-align:center;margin-bottom:10px">Semester '+F.sem+' Tahun Ajaran '+F.ta+' · NIS '+esc(s.nis)+'</div><p>Dengan ini kami sampaikan bahwa santri :</p><table class="kv"><tr><td style="width:25%">Nama</td><td>: '+esc(s.nama).toUpperCase()+'</td></tr><tr><td>Kelas</td><td>: '+esc(kl)+'</td></tr><tr><td>Kelompok</td><td>: '+esc(s.kelompok)+'</td></tr></table><p>telah mengikuti pendidikan dan pembinaan di '+esc(st.nama)+' di Kelas <b>'+esc(s.jenjang)+'</b> dengan rincian nilai sebagai berikut :</p>'
@@ -926,7 +975,7 @@ const _b3=bindQ;bindQ=function(){_b3();fbar()};
 const PL=()=>S.set.peran||(S.set.peran=[]);
 const MN=[['dash','Dashboard','r'],['santri','Database Santri','w'],['guru','Nilai Guru (semua guru)','w'],['nilai','Ujian & Nilai Akhir','w'],['materi','Input Materi','w'],['sikap','Sikap & Adab','w'],['presensi','Presensi','w'],['rekap','Rekap & Ranking','r'],['rapor','Cetak Rapor','r'],['arsip','Arsip (kunci semester)','w'],['set','Pengaturan','w']];
 const EX=['fl','sel','sm','sj','sg','sk','so','ss'];
-const BLK=/^(impN|impS|naikKelas|fS|delS|demo|addG|delG|addM|delM|impM|cpM|mAll|togLock|resetDS|addAsp|delAsp|mvAsp|restore|savePins|clearPins|bkNow|S\.set)/;
+const BLK=/^(impN|impP|impS|naikKelas|fS|delS|demo|addG|delG|addM|delM|impM|cpM|mAll|togLock|resetDS|addAsp|delAsp|mvAsp|restore|savePins|clearPins|bkNow|S\.set)/;
 
 /* peran yang sedang dipakai (dari data login); null = administrator / guru biasa.
    Hasil parse di-cache berdasarkan teks 'auth' agar tidak diparse ulang di setiap scope(). */
