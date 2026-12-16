@@ -1813,6 +1813,32 @@ body.modal-open #sr{display:none!important}
  };
 })();
 </script>
+<script>
+/* MODUL 11: filter kelas sekolah (tombol) */
+(function(){
+ var halaman=['dash','santri','guru','nilai','materi','sikap','presensi','rekap','rapor'];
+ function jumlah(k){
+  if(V=='santri')return S.st.filter(function(s){return k=='ALL'||s.kelas==k}).length;
+  return scope(k).length;
+ }
+ var _b=bindQ;
+ bindQ=function(){
+  _b();
+  var f=document.querySelector('#m .fbar');
+  if(!f||halaman.indexOf(V)<0||f.querySelector('.kchips'))return;
+  var d=document.createElement('div');
+  d.className='chips kchips';
+  d.innerHTML=['ALL'].concat(S.set.kelas).map(function(k){
+   return '<button class="chip'+(F.kls==k?' on':'')+'" data-kls="'+esc(k)+'">'
+    +(k=='ALL'?'Semua kelas':'Kelas '+esc(k))+'<small>'+jumlah(k)+' santri</small></button>';
+  }).join('');
+  f.insertBefore(d,f.firstChild);
+  d.querySelectorAll('button').forEach(function(b){
+   b.onclick=function(){F.kls=b.dataset.kls;SEL='ALL';draw()};
+  });
+ };
+})();
+</script>
 <script>if("serviceWorker" in navigator){addEventListener("load",function(){navigator.serviceWorker.register("sw.js").catch(function(){})})}</script>
 </body>
 </html>
