@@ -1709,6 +1709,110 @@ body.modal-open #sr{display:none!important}
  };
 })();
 </script>
+<style>
+#pr .ls{box-sizing:border-box;width:100%;padding:7mm;color:#000;background:#fff;font-family:Arial,sans-serif;break-after:page;break-inside:avoid;overflow:hidden}
+#pr .ls:last-child{break-after:auto}
+#pr .ls *{box-sizing:border-box;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+#pr .jd{text-align:center;font-weight:700;font-size:11pt;line-height:4.5mm;height:4.5mm}
+#pr .nl{text-align:center;font-size:7pt;line-height:3.5mm;height:3.5mm;white-space:nowrap;overflow:hidden}
+#pr .jl{display:flex}
+#pr .vt{display:flex;align-items:center;justify-content:center;border:.25mm solid #000;overflow:hidden;flex-shrink:0;text-align:center;font-weight:700}
+#pr .vt span{writing-mode:vertical-rl;transform:rotate(180deg);max-height:100%;overflow:hidden;line-height:1.1}
+#pr .jv{width:7mm;font-size:8pt}
+#pr .kv{width:9mm;font-size:5pt}
+#pr .bl{display:flex}
+#pr .gr{flex:1;display:grid;align-content:start;border-right:.25mm solid #000;border-bottom:.25mm solid #000;border-top:.25mm solid #000}
+#pr .gr i{font-style:normal;font-weight:700;display:flex;align-items:center;justify-content:center;border-right:.25mm solid #000;border-bottom:.25mm solid #000;min-width:0}
+#pr .gr i.on{background:#ffee32}
+#pr .hd .gr{grid-template-columns:repeat(30,1fr);grid-auto-rows:4.1mm}
+#pr .hd .gr i{font-size:6.5pt}
+#pr .qr{display:flex;gap:8mm}
+#pr .qr>div{flex:1;min-width:0}
+#pr .qr .gr{grid-template-columns:repeat(20,1fr);grid-auto-rows:5.7mm;border-left:.25mm solid #000}
+#pr .qr .gr i{font-size:7pt}
+#pr .ft{font-weight:700;font-size:8pt;margin-top:1mm}
+</style>
+<script>
+/* =====================================================================
+   MODUL 10 — cetak lembar AL-HADIST dan AL-QUR'AN (terpisah)
+   Harus diletakkan DI BAWAH patch kartu materi (MODUL 9).
+   ===================================================================== */
+(function(){
+ var ROW=4.1,MINB=12.3,TINGGI=268; /* mm */
+ var quran=function(m){return /qur\W?an|\bjuz\b/i.test(m.nama+' '+(m.grup||''))};
+ var tanda=function(o,m){return ssGet('kkt')=='data'?((o.r&&o.r.m&&o.r.m[m.id])||{}).h||[]:[]};
+ var sel=function(awal,n,on){var h='';for(var p=awal;p<awal+n;p++)h+=on.has(p)?'<i class="on">'+p+'</i>':'<i>'+p+'</i>';return h};
+ var idn=function(o){return '<div class="nl"><b>'+esc(o.s.nama)+'</b> · NIS '+esc(o.s.nis)+' · Kelas '+esc(o.k)+' · '+esc(F.sem+' '+F.ta)+'</div>'};
+
+ /* HADITS: A4 tegak, 30 kolom, kolom jilid & kitab di kiri. Halaman diatur sendiri. */
+ function hadits(o,ms){
+  var blok=[];
+  ms.forEach(function(m){
+   var awal=+m.mulai||1,sisa=+m.hal||0,on=new Set(tanda(o,m));
+   while(sisa>0){
+    var n=Math.min(sisa,Math.floor(TINGGI/ROW)*30);
+    blok.push({g:m.grup||'',nama:m.nama.replace(/^Himp\.?\s*/i,''),awal:awal,n:n,on:on,t:Math.max(MINB,Math.ceil(n/30)*ROW+.3)});
+    awal+=n;sisa-=n;
+   }
+  });
+  var lembar=[],isi=[],t=0;
+  blok.forEach(function(b){if(isi.length&&t+b.t>TINGGI){lembar.push(isi);isi=[];t=0}isi.push(b);t+=b.t});
+  if(isi.length)lembar.push(isi);
+  var adaJilid=blok.some(function(b){return b.g});
+  return lembar.map(function(L){
+   var h='<div class="ls hd"><div class="jd">PENGOREKSIAN AL-HADIST</div>'+idn(o),i=0;
+   while(i<L.length){
+    var g=L[i].g,d='';
+    for(;i<L.length&&L[i].g===g;i++){var b=L[i];
+     d+='<div class="bl" style="height:'+b.t+'mm"><div class="vt kv"><span>'+esc(b.nama)+'</span></div><div class="gr">'+sel(b.awal,b.n,b.on)+'</div></div>';}
+    h+='<div class="jl">'+(adaJilid?'<div class="vt jv"><span>'+esc(g)+'</span></div>':'')+'<div style="flex:1;min-width:0">'+d+'</div></div>';
+   }
+   return h+'</div>';
+  }).join('');
+ }
+
+ /* AL-QUR'AN: halaman mushaf 1–604, 20 kolom, satu bagian per santri */
+ function bagianQuran(o,ms){
+  var on=new Set(),akhir=604;
+  ms.forEach(function(m){
+   var awal=+m.mulai||1,z=awal+(+m.hal||0)-1;akhir=Math.max(akhir,z);
+   tanda(o,m).forEach(function(p){if(p>=awal&&p<=z)on.add(p)});
+  });
+  return '<div><div class="jd">PENGOREKSIAN AL-QUR’AN</div>'+idn(o)+'<div class="gr">'+sel(1,akhir,on)+'</div><div class="ft">SABS</div></div>';
+ }
+
+ window.cetakLembar=function(jenis){
+  var q=jenis=='quran';
+  var L=ordS(scope(F.kls,false).filter(function(o){return !Q||(o.s.nis+' '+o.s.nama).toLowerCase().includes(Q.toLowerCase())}),'materi');
+  if(ssGet('kks')=='satu')L=L.filter(function(o){return o.s.nis==SM});
+  var data=L.map(function(o){return{o:o,ms:(S.set.materi[o.s.jenjang]||[]).filter(function(m){return quran(m)==q})}}).filter(function(x){return x.ms.length});
+  if(!data.length)return toast('Tidak ada materi '+(q?'Al-Qur’an':'Hadits')+' pada jenjang santri ini','warn');
+  var h='';
+  if(q){
+   /* satu santri: dua salinan sama; banyak santri: dua santri per lembar */
+   var B=data.map(function(x){return bagianQuran(x.o,x.ms)});
+   if(B.length==1)B.push(B[0]);
+   for(var i=0;i<B.length;i+=2)h+='<div class="ls qr">'+B[i]+(B[i+1]||'<div></div>')+'</div>';
+  }else h=data.map(function(x){return hadits(x.o,x.ms)}).join('');
+  var st=document.createElement('style'),judul=document.title;
+  st.textContent='@media print{@page{size:A4 '+(q?'landscape':'portrait')+';margin:0}html,body{margin:0!important;padding:0!important}}';
+  document.head.appendChild(st);
+  document.title=(q?'Kontrol_AlQuran_':'Kontrol_Hadits_')+(data.length==1?data[0].o.s.nama:'Semua');
+  $('pr').innerHTML=h;document.body.classList.add('pp');
+  addEventListener('afterprint',function(){document.body.classList.remove('pp');$('pr').innerHTML='';st.remove();document.title=judul},{once:true});
+  window.print();
+ };
+
+ /* ganti tombol cetak lama dengan dua tombol, hilangkan pilihan kertas */
+ var _vm=VIEWS.materi;
+ VIEWS.materi=function(){
+  return _vm()
+   .replace(/<button class="primary" onclick="cetakKartu\(\)">[\s\S]*?<\/button>/,function(){
+    return '<button class="primary" onclick="cetakLembar(\'hadits\')">'+sv('print')+' Cetak Al-Hadits</button><button class="primary" onclick="cetakLembar(\'quran\')">'+sv('print')+' Cetak Al-Qur’an</button>'})
+   .replace(/<div class="field"><label>Kertas A4<\/label>[\s\S]*?<\/select><\/div>/,'');
+ };
+})();
+</script>
 <script>if("serviceWorker" in navigator){addEventListener("load",function(){navigator.serviceWorker.register("sw.js").catch(function(){})})}</script>
 </body>
 </html>
