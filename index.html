@@ -1483,6 +1483,65 @@ body.modal-open #sr{display:none!important}
  };
 })();
 </script>
+<script>
+/* =====================================================================
+   MODUL 7 — ukuran logo & tulisan kop surat
+   Disimpan di S.set.walik._kop agar Code.gs tidak perlu diubah.
+   ===================================================================== */
+(function(){
+ /* kunci: [label, bawaan, minimal, maksimal] */
+ var U={logo:['Lebar logo',135,50,220],yys:['Tulisan nama yayasan',15,10,30],nama:['Tulisan nama pesantren',25,14,48],almt:['Tulisan alamat',13,9,22]};
+ var val=function(k){var v=+((S.set.walik||{})._kop||{})[k];return v>=U[k][2]&&v<=U[k][3]?v:U[k][1]};
+ var css=document.createElement('style');document.head.appendChild(css);
+ function terap(){
+  var l=val('logo');
+  css.textContent='.rp .kop img{width:'+l+'px!important;height:'+Math.round(l*150/135)+'px!important}'
+   +'.rp .kop>div>span{font-size:'+val('yys')+'px!important}'
+   +'.rp .kop b{font-size:'+val('nama')+'px!important}'
+   +'.rp .kop>div{font-size:'+val('almt')+'px}';
+ }
+
+ function contoh(){
+  var s=S.set;
+  return '<div class="paper rp" style="min-height:0;padding:16px;overflow-x:auto"><div class="kop">'
+   +(s.logo?'<img src="'+s.logo+'" style="object-fit:contain">':'')
+   +'<div style="flex:1;text-align:center">'
+   +(s.yayasan?'<span style="display:block;font-weight:700;letter-spacing:1px;color:#0b4f3c">'+esc(s.yayasan).toUpperCase()+'</span>':'')
+   +'<b>'+esc(s.nama).toUpperCase()+'</b>'+esc(s.alamat)+'</div></div></div>';
+ }
+
+ /* panel di menu Pengaturan, di atas "Akademik & presensi" */
+ var _vs=VIEWS.set;
+ VIEWS.set=function(){
+  terap();
+  var isi=Object.keys(U).map(function(k){
+   var u=U[k];
+   return '<div class="field"><label>'+u[0]+': <b id="kv_'+k+'">'+val(k)+'</b> px</label><input type="range" data-kp="'+k+'" min="'+u[2]+'" max="'+u[3]+'" step="1" value="'+val(k)+'" style="padding:0;border:0;background:transparent;accent-color:var(--blue)"></div>';
+  }).join('');
+  var panel='<div class="panel" style="margin-bottom:14px"><h3>Ukuran kop surat</h3><div class="formgrid">'+isi+'</div>'+contoh()
+   +'<button class="secondary mini" onclick="S.set.walik=Object.assign({},S.set.walik,{_kop:{}});save();draw()">Kembalikan ukuran bawaan</button></div>';
+  var h=_vs(),tanda='<div class="panel" style="margin-bottom:14px"><h3>Akademik';
+  return h.indexOf(tanda)>=0?h.replace(tanda,function(){return panel+tanda}):h+panel;
+ };
+
+ /* geser: pratinjau langsung berubah; lepas: disimpan */
+ function ubah(e){
+  var t=e.target,k=t.dataset&&t.dataset.kp;
+  if(!k)return;
+  var w=Object.assign({},S.set.walik),z=Object.assign({},w._kop);
+  z[k]=+t.value;w._kop=z;S.set.walik=w;
+  var el=$('kv_'+k);if(el)el.textContent=t.value;
+  terap();
+  if(e.type=='change')save();
+ }
+ document.addEventListener('input',ubah);
+ document.addEventListener('change',ubah);
+
+ /* pakai ukuran tersimpan saat rapor ditampilkan / dicetak */
+ var _pg=pages;
+ pages=function(o){terap();return _pg(o)};
+})();
+</script>
 <script>if("serviceWorker" in navigator){addEventListener("load",function(){navigator.serviceWorker.register("sw.js").catch(function(){})})}</script>
 </body>
 </html>
