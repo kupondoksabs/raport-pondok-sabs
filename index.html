@@ -1441,6 +1441,48 @@ body.modal-open #sr{display:none!important}
  };
 })();
 </script>
+<script>
+/* =====================================================================
+   MODUL 6 — nama wali kelas per jenjang
+   Disimpan di S.set.walik (sudah dikenal Code.gs, backend tidak perlu diubah).
+   ===================================================================== */
+(function(){
+ var namaWali=function(j){return (S.set.walik||{})[j]||''};
+
+ /* panel isian di menu Pengaturan, di atas "Guru penguji" */
+ var _vs=VIEWS.set;
+ VIEWS.set=function(){
+  var s=S.set;
+  var isi=s.jenjang.map(function(j){
+   return '<div class="field"><label>Wali Kelas '+esc(j)+'</label><input data-wj="'+esc(j)+'" value="'+esc(namaWali(j))+'" placeholder="'+esc(s.wali||'Belum diisi')+'"></div>';
+  }).join('');
+  var panel='<div class="panel" style="margin-bottom:14px"><h3>Wali kelas per jenjang</h3><div class="notice">Nama tampil pada tanda tangan wali kelas di rapor. Jika dikosongkan, dipakai “Nama wali kelas (default)”.</div>'
+   +(isi?'<div class="formgrid">'+isi+'</div>':'<div class="empty">Isi daftar jenjang terlebih dahulu.</div>')+'</div>';
+  var h=_vs(),tanda='<div class="panel" style="margin-bottom:14px"><h3>Guru penguji';
+  return h.indexOf(tanda)>=0?h.replace(tanda,function(){return panel+tanda}):h+panel;
+ };
+
+ /* simpan saat isian berubah */
+ document.addEventListener('change',function(e){
+  var t=e.target;
+  if(!t.dataset||t.dataset.wj===undefined)return;
+  var w=Object.assign({},S.set.walik),v=t.value.trim();
+  if(v)w[t.dataset.wj]=v;else delete w[t.dataset.wj];
+  S.set.walik=w;
+  save();
+ });
+
+ /* cetak nama wali kelas di rapor */
+ var _pg=pages;
+ pages=function(o){
+  var h=_pg(o),j=o.s.jenjang,nama=namaWali(j)||S.set.wali;
+  if(!nama)return h;
+  var awal='Wali Kelas '+esc(j)+'<div class="sp"></div>';
+  var kosong=awal+'<div style="display:flex;justify-content:space-between;width:130px;margin:0 auto"><span>(</span><span>)</span></div>';
+  return h.replace(kosong,function(){return awal+'<div>( '+esc(nama)+' )</div>'});
+ };
+})();
+</script>
 <script>if("serviceWorker" in navigator){addEventListener("load",function(){navigator.serviceWorker.register("sw.js").catch(function(){})})}</script>
 </body>
 </html>
