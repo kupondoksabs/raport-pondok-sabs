@@ -1542,6 +1542,69 @@ body.modal-open #sr{display:none!important}
  pages=function(o){terap();return _pg(o)};
 })();
 </script>
+<script>
+/* =====================================================================
+   MODUL 8 — gambar tanda tangan wali kelas per jenjang
+   Disimpan di S.set.walik._ttd agar Code.gs tidak perlu diubah.
+   Harus diletakkan DI BAWAH patch nama wali kelas (MODUL 6).
+   ===================================================================== */
+(function(){
+ var ambil=function(j){return ((S.set.walik||{})._ttd||{})[j]||''};
+ var susun=function(j,data){
+  var w=Object.assign({},S.set.walik),t=Object.assign({},w._ttd);
+  if(data)t[j]=data;else delete t[j];
+  w._ttd=t;return w;
+ };
+ window.hapusTtdWali=function(j){return susun(j,'')};
+
+ /* panel di menu Pengaturan, di atas "Guru penguji" */
+ var _vs=VIEWS.set;
+ VIEWS.set=function(){
+  var isi=S.set.jenjang.map(function(j){
+   var g=ambil(j);
+   return '<div class="field"><label>Tanda tangan Wali Kelas '+esc(j)+'</label><input type="file" accept="image/*" data-ttdw="'+esc(j)+'">'
+    +(g?'<div><img src="'+g+'" style="height:50px;max-width:180px;object-fit:contain;margin-top:6px;background:#fff;border:1px solid var(--line);border-radius:8px"> <button class="danger mini" data-j="'+esc(j)+'" onclick="S.set.walik=hapusTtdWali(this.dataset.j);save();draw()">Hapus</button></div>':'')+'</div>';
+  }).join('');
+  var panel='<div class="panel" style="margin-bottom:14px"><h3>Tanda tangan wali kelas per jenjang</h3><div class="notice">Gunakan PNG berlatar transparan agar hasil di rapor lebih rapi. Gambar diperkecil otomatis.</div>'
+   +(isi?'<div class="formgrid">'+isi+'</div>':'<div class="empty">Isi daftar jenjang terlebih dahulu.</div>')+'</div>';
+  var h=_vs(),tanda='<div class="panel" style="margin-bottom:14px"><h3>Guru penguji';
+  return h.indexOf(tanda)>=0?h.replace(tanda,function(){return panel+tanda}):h+panel;
+ };
+
+ /* impor gambar: perkecil, lalu simpan */
+ document.addEventListener('change',function(e){
+  var i=e.target,j=i.dataset&&i.dataset.ttdw;
+  if(j===undefined)return;
+  var f=i.files[0];if(!f)return;
+  var im=new Image(),u=URL.createObjectURL(f);
+  im.onload=function(){
+   URL.revokeObjectURL(u);
+   var c=document.createElement('canvas'),z=Math.min(1,360/Math.max(im.width,im.height));
+   c.width=Math.max(1,Math.round(im.width*z));c.height=Math.max(1,Math.round(im.height*z));
+   var x=c.getContext('2d');x.drawImage(im,0,0,c.width,c.height);
+   var data=c.toDataURL('image/png');
+   if(data.length>45000){ /* terlalu besar (biasanya foto): jadikan JPEG berlatar putih */
+    x.globalCompositeOperation='destination-over';x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);
+    data=c.toDataURL('image/jpeg',.7);
+   }
+   S.set.walik=susun(j,data);save();draw();toast('Tanda tangan wali kelas '+j+' disimpan');
+  };
+  im.onerror=function(){URL.revokeObjectURL(u);toast('File bukan gambar yang bisa dibaca','err')};
+  im.src=u;
+ });
+
+ /* tampilkan di kolom tanda tangan wali kelas pada rapor */
+ var _pg=pages;
+ pages=function(o){
+  var h=_pg(o),j=o.s.jenjang,g=ambil(j);
+  if(!g)return h;
+  var awal='Wali Kelas '+esc(j);
+  return h.replace(awal+'<div class="sp"></div>',function(){
+   return awal+'<div class="sp" style="display:flex;align-items:center;justify-content:center">'+sg(g)+'</div>';
+  });
+ };
+})();
+</script>
 <script>if("serviceWorker" in navigator){addEventListener("load",function(){navigator.serviceWorker.register("sw.js").catch(function(){})})}</script>
 </body>
 </html>
