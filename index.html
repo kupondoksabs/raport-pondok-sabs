@@ -1605,6 +1605,110 @@ body.modal-open #sr{display:none!important}
  };
 })();
 </script>
+<style>
+.kk{background:#fff;color:#000;font-family:Arial,sans-serif;border-radius:12px;padding:12px;overflow-x:auto}
+.kk h3{margin:0;text-align:center;font-size:15px}
+.kk .id{text-align:center;font-size:11px;margin:3px 0 8px}
+.kk .grp{font-weight:700;font-size:11px;background:#ddd;border:1px solid #000;padding:2px 6px;margin-top:5px;break-after:avoid;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.kk .kb{display:flex;min-width:760px;margin-top:3px;break-inside:avoid}
+.kk .nm{width:120px;flex-shrink:0;border:1px solid #000;border-right:0;padding:2px 4px;font-size:10px;font-weight:700;overflow-wrap:anywhere}
+.kk .nm small{display:block;font-weight:400}
+.kk .pgrid.kg{flex:1;display:grid;grid-template-columns:repeat(var(--k),1fr);gap:0;margin:0;align-content:start;border-left:1px solid #000;border-top:1px solid #000;touch-action:pan-x pan-y}
+.kk .kg>*{min-width:0;height:24px;padding:0;border:0;border-right:1px solid #000;border-bottom:1px solid #000;border-radius:0;background:#fff;color:#000;opacity:1;font:700 11px Arial,sans-serif;display:flex;align-items:center;justify-content:center;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.kk .kg>.on{background:#ffee32;color:#000}
+.kk .kg>button{pointer-events:none}
+.kk.aktif .kg>button{pointer-events:auto;cursor:crosshair}
+.kk.aktif .pgrid.kg{touch-action:none}
+#pr .kk{border-radius:0;padding:0;overflow:visible}
+#pr .kk h3{font-size:12pt}
+#pr .kk .id{font-size:8pt;margin:1mm 0 2mm}
+#pr .kk .grp{font-size:8pt;margin-top:1.5mm}
+#pr .kk .kb{min-width:0;margin-top:1mm}
+#pr .kk .nm{width:26mm;font-size:6.5pt;padding:.3mm 1mm}
+#pr .kk .kg>*{height:4.2mm;font-size:6.5pt}
+#pr .lembar{break-after:page}
+#pr .lembar:last-child{break-after:auto}
+#pr .dua{display:flex;gap:6mm;align-items:flex-start}
+#pr .dua>.kk{flex:1;min-width:0}
+#pr .dua .nm{width:21mm}
+</style>
+<script>
+/* =====================================================================
+   MODUL 9 — kartu kontrol materi: stabilo di layar + cetak A4
+   ===================================================================== */
+(function(){
+ Object.assign(SSV,{kkv:'input',kkm:'semua',kkt:'data',kks:'satu',kkl:'tegak'});
+ var stabilo=false;
+ var daftar=function(){return ordS(scope(F.kls,false).filter(function(o){return !Q||(o.s.nis+' '+o.s.nama).toLowerCase().includes(Q.toLowerCase())}),'materi')};
+ var pilih=function(ms){
+  var v=ssGet('kkm');
+  var L=ms.filter(function(m){return v=='semua'||v=='g:'+m.grup||v=='m:'+m.id});
+  return L.length?L:ms; /* pilihan lama tidak ada di jenjang ini */
+ };
+
+ function kartu(o,ms,kol,layar){
+  var s=o.s,grup=null,tanda=layar||ssGet('kkt')=='data';
+  var h='<div class="kk'+(layar&&stabilo?' aktif':'')+'"><h3>KONTROL MATERI</h3><div class="id"><b>'+esc(s.nama)+'</b> · NIS '+esc(s.nis)+' · Kelas '+esc(o.k)+' · '+esc(s.jenjang)+' · Kelompok '+esc(s.kelompok||'-')+' · '+esc(F.sem+' '+F.ta)+'</div>';
+  ms.forEach(function(m){
+   if((m.grup||'')!==grup){grup=m.grup||'';if(grup)h+='<div class="grp">'+esc(grup)+'</div>'}
+   var x=(o.r&&o.r.m&&o.r.m[m.id])||{h:[]},awal=+m.mulai||1,on=new Set(tanda?x.h:[]),sel='',c=0;
+   for(var i=0;i<m.hal;i++){
+    var p=awal+i,ya=on.has(p);if(ya)c++;
+    sel+=layar?'<button type="button" class="pgb'+(ya?' on':'')+'" data-p="'+p+'">'+p+'</button>':'<span'+(ya?' class="on"':'')+'>'+p+'</span>';
+   }
+   h+='<div class="kb"><div class="nm">'+esc(m.nama)+(layar?'<small id="ct_'+m.id+'">Halaman '+c+'/'+m.hal+'</small>':'')+((gbd(m.id)||x.b)?'<small>Belum disampaikan</small>':'')+'</div>'
+    +'<div class="'+(layar?'pgrid ':'')+'kg" data-m="'+m.id+'" data-n="'+m.hal+'" data-s="'+awal+'" style="--k:'+kol+'">'+sel+'</div></div>';
+  });
+  return h+'</div>';
+ }
+
+ var pil=function(k,label,opsi){return '<div class="field"><label>'+label+'</label><select data-f="ss" data-v="'+k+'">'+opt(opsi,ssGet(k))+'</select></div>'};
+
+ var _vm=VIEWS.materi;
+ VIEWS.materi=function(){
+  var h=_vm(),i=h.indexOf('<div class="crumb">');
+  var o=daftar().find(function(x){return x.s.nis==SM});
+  var ms=o?(S.set.materi[o.s.jenjang]||[]):[];
+  if(i<0||!ms.length)return h;
+  var mode=ssGet('kkv');
+  var atas='<div class="gsel">'+pil('kkv','Tampilan',[['input','Input per materi'],['kartu','Kartu kontrol (stabilo & cetak)']])+'</div>';
+  if(mode!='kartu'){stabilo=false;return h.slice(0,i)+atas+h.slice(i)}
+  var grups=[...new Set(ms.map(function(m){return m.grup}).filter(Boolean))];
+  var opsiM=[['semua','Semua materi']].concat(grups.map(function(g){return['g:'+g,'Grup: '+g]}),ms.map(function(m){return['m:'+m.id,m.nama]}));
+  return h.slice(0,i)+atas
+   +'<div class="panel" style="margin-bottom:12px"><div class="formgrid">'
+   +pil('kkm','Materi',opsiM)
+   +pil('kks','Santri yang dicetak',[['satu','Santri ini saja'],['semua','Semua santri pada filter']])
+   +pil('kkt','Stabilo pada cetakan',[['data','Sesuai data yang sudah diisi'],['kosong','Kosong (distabilo manual)']])
+   +pil('kkl','Kertas A4',[['tegak','Tegak, 1 kartu, 30 kolom'],['dua','Mendatar, 2 kartu, 20 kolom']])
+   +'</div><div class="toolbar" style="margin:0"><button class="'+(stabilo?'primary':'secondary')+'" onclick="modeStabilo()"'+(lk()?' disabled':'')+'>🖍 Mode stabilo: '+(stabilo?'AKTIF':'mati')+'</button><button class="primary" onclick="cetakKartu()">'+sv('print')+' Cetak / Simpan PDF</button></div>'
+   +'<p class="hint">Aktifkan mode stabilo, lalu klik atau seret nomor halaman. Hasilnya langsung tersimpan.</p></div>'
+   +kartu(o,pilih(ms),30,true);
+ };
+
+ window.modeStabilo=function(){stabilo=!stabilo;draw()};
+
+ window.cetakKartu=function(){
+  var L=daftar();
+  if(ssGet('kks')=='satu')L=L.filter(function(o){return o.s.nis==SM});
+  L=L.filter(function(o){return (S.set.materi[o.s.jenjang]||[]).length});
+  if(!L.length)return toast('Tidak ada data untuk dicetak','warn');
+  var dua=ssGet('kkl')=='dua',buat=function(o){return kartu(o,pilih(S.set.materi[o.s.jenjang]),dua?20:30,false)},h='';
+  if(dua){
+   /* satu santri: dua salinan; banyak santri: dua santri per lembar */
+   if(L.length==1)h='<div class="lembar dua">'+buat(L[0])+buat(L[0])+'</div>';
+   else for(var i=0;i<L.length;i+=2)h+='<div class="lembar dua">'+buat(L[i])+(L[i+1]?buat(L[i+1]):'<div class="kk"></div>')+'</div>';
+  }else h=L.map(function(o){return '<div class="lembar">'+buat(o)+'</div>'}).join('');
+  var st=document.createElement('style'),judul=document.title;
+  st.textContent='@media print{@page{size:A4 '+(dua?'landscape':'portrait')+';margin:8mm}}';
+  document.head.appendChild(st);
+  document.title='Kontrol_Materi_'+(L.length==1?L[0].s.nama:'Semua')+'_'+F.sem;
+  $('pr').innerHTML=h;document.body.classList.add('pp');
+  addEventListener('afterprint',function(){document.body.classList.remove('pp');$('pr').innerHTML='';st.remove();document.title=judul},{once:true});
+  window.print();
+ };
+})();
+</script>
 <script>if("serviceWorker" in navigator){addEventListener("load",function(){navigator.serviceWorker.register("sw.js").catch(function(){})})}</script>
 </body>
 </html>
