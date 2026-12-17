@@ -1839,6 +1839,104 @@ body.modal-open #sr{display:none!important}
  };
 })();
 </script>
+<script>
+/* MODUL 12: ekspor rapor jadi file PDF per santri, nama file = nama santri */
+(function(){
+ var LIB=[['html2canvas','https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js'],
+  ['jspdf','https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js'],
+  ['JSZip','https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js']];
+ var jalan=false,batal=false;
+
+ var css=document.createElement('style');
+ css.textContent='#xp{position:fixed;left:-10000px;top:0;width:178mm;background:#fff}'
+  +'#xp .paper{width:178mm;max-width:none;margin:0;padding:0;border:0;border-radius:0;overflow:visible;min-height:250mm}'
+  +'#xp .paper table{min-width:0}#xp .rp::before{display:none}'
+  +'#xpbox{position:fixed;left:16px;right:16px;bottom:90px;max-width:420px;margin:0 auto;z-index:9999;background:var(--dlg,#fff);color:var(--text,#111);border:1px solid var(--line,#ccc);border-radius:16px;padding:14px;box-shadow:0 8px 24px #0004;display:flex;gap:12px;align-items:center;justify-content:space-between}';
+ document.head.appendChild(css);
+
+ function muat(l){
+  if(window[l[0]])return Promise.resolve();
+  return new Promise(function(ok,gagal){
+   var s=document.createElement('script');s.src=l[1];s.onload=ok;
+   s.onerror=function(){s.remove();gagal(new Error('Gagal memuat pustaka PDF. Periksa koneksi internet.'))};
+   document.head.appendChild(s);
+  });
+ }
+ function bersih(t){return String(t==null?'':t).replace(/[\\\/:*?"<>|\u0000-\u001f]+/g,'-').replace(/\s+/g,' ').trim()}
+ function namaFile(o,dipakai){
+  var dasar=bersih('Rapor '+o.s.nama+' - Kelas '+o.k+' - '+F.sem+' '+F.ta),n=dasar;
+  if(dipakai[n.toLowerCase()])n=dasar+' - '+bersih(o.s.nis); /* nama kembar */
+  dipakai[n.toLowerCase()]=1;
+  return n+'.pdf';
+ }
+ function unduh(blob,nama){
+  var a=document.createElement('a'),u=URL.createObjectURL(blob);
+  a.href=u;a.download=nama;document.body.appendChild(a);a.click();a.remove();
+  setTimeout(function(){URL.revokeObjectURL(u)},60000);
+ }
+ function siap(img){return img.decode?img.decode().catch(function(){}):Promise.resolve()}
+
+ async function buatPdf(o,wadah){
+  wadah.innerHTML=pages(o);
+  var hal=wadah.querySelectorAll('.paper'),pdf=new jspdf.jsPDF({unit:'mm',format:'a4',compress:true});
+  /* watermark dipasang sebagai gambar agar ikut terekam */
+  if(S.set.logo)hal.forEach(function(p){
+   var w=new Image();w.src=S.set.logo;
+   w.style.cssText='position:absolute;left:21%;width:58%;top:0;opacity:.10;pointer-events:none';
+   p.appendChild(w);
+  });
+  await Promise.all([].map.call(wadah.querySelectorAll('img'),siap));
+  hal.forEach(function(p){var w=p.lastChild;if(S.set.logo&&w.tagName=='IMG')w.style.top=(p.offsetHeight-w.offsetHeight)*.52+'px'});
+  for(var i=0;i<hal.length;i++){
+   var c=await html2canvas(hal[i],{scale:2,backgroundColor:'#ffffff',logging:false,windowWidth:1200});
+   var w=178,h=c.height*w/c.width;
+   if(h>265){w=w*265/h;h=265} /* kecilkan bila melebihi satu halaman */
+   if(i)pdf.addPage();
+   pdf.addImage(c.toDataURL('image/jpeg',.92),'JPEG',(210-w)/2,16,w,h);
+   c.width=c.height=0;
+  }
+  return pdf.output('blob');
+ }
+
+ window.eksporPdf=async function(){
+  if(jalan)return;
+  var L=ordS(scope(F.kls,true),'rapor'),sel=SEL=='ALL'?L:L.filter(function(o){return o.s.nis==SEL});
+  if(!sel.length){toast('Tidak ada santri','err');return}
+  if(sel.length>40&&!confirm('Akan membuat '+sel.length+' file PDF. Proses bisa memakan beberapa menit, sebaiknya pakai laptop. Lanjutkan?'))return;
+  jalan=true;batal=false;
+  var box=document.createElement('div'),wadah=document.createElement('div');
+  box.id='xpbox';box.innerHTML='<span>Menyiapkan…</span><button class="secondary mini">Batal</button>';
+  box.lastChild.onclick=function(){batal=true};
+  wadah.id='xp';document.body.append(wadah,box);
+  try{
+   for(var i=0;i<LIB.length;i++)await muat(LIB[i]);
+   var dipakai={},zip=sel.length>1?new JSZip():null;
+   for(var j=0;j<sel.length&&!batal;j++){
+    box.firstChild.textContent='Membuat '+(j+1)+' dari '+sel.length+': '+sel[j].s.nama;
+    var blob=await buatPdf(sel[j],wadah),nama=namaFile(sel[j],dipakai);
+    if(zip)zip.file(nama,blob);else if(!batal)unduh(blob,nama);
+   }
+   if(batal)toast('Ekspor dibatalkan');
+   else{
+    if(zip){
+     box.firstChild.textContent='Mengemas ZIP…';
+     unduh(await zip.generateAsync({type:'blob'}),bersih('Rapor '+(F.kls=='ALL'?'Semua Kelas':'Kelas '+F.kls)+' - '+F.sem+' '+F.ta)+'.zip');
+    }
+    toast('Rapor selesai diunduh');
+   }
+  }catch(e){console.error(e);toast(e.message||'Ekspor gagal','err')}
+  wadah.remove();box.remove();jalan=false;
+ };
+
+ var _vr=VIEWS.rapor;
+ VIEWS.rapor=function(){
+  var label=SEL=='ALL'?'Unduh PDF per santri (ZIP)':'Unduh PDF santri ini';
+  return _vr().replace(/(<button class="primary" onclick="cetak\(\)">[\s\S]*?<\/button>)/,function(m){
+   return m+'<button class="primary" onclick="eksporPdf()">'+label+'</button>';
+  });
+ };
+})();
+</script>
 <script>if("serviceWorker" in navigator){addEventListener("load",function(){navigator.serviceWorker.register("sw.js").catch(function(){})})}</script>
 </body>
 </html>
